@@ -1,6 +1,6 @@
 # ADR 0001: Fuente de letras para LetraYa
 
-- **Estado:** Aceptada (decisión de producto). Revisión técnica de Architect solicitada en el PR.
+- **Estado:** Aceptada (decisión de producto y revisión técnica). Revisión de Architect completada el 2026-12-14 sin bloqueantes.
 - **Fecha:** 2026-12-14
 - **Issue:** [#1](https://github.com/jjesusdev/letraya-extension/issues/1)
 - **Decisores:** jjesusdev (producto), Spec Writer (spec), Architect (revisión técnica)
@@ -149,6 +149,16 @@ De sus términos de API (última actualización: 24 de junio de 2025):
 
 La documentación oficial lista canciones, artistas, anotaciones y búsqueda, pero **no un endpoint que devuelva el texto completo de la letra**. Además, el uso comercial requiere licencia.
 
+### 6.6 Revisión técnica de Architect
+
+El 2026-12-14, Architect revisó esta ADR y confirmó que:
+
+- la costura `FuenteLetras` es suficiente si se mantiene estrecha y separada de `NormalizadorMetadatos`, `Emparejador` y `CacheLetras`;
+- el matching debe correr en el **service worker** (background), no en el content script;
+- la traducción necesita una costura aparte, `TraductorLetra`, y no debe mezclarse con `FuenteLetras`;
+- el contrato de fase 2 es suficiente; añadir `atribucion` y `duracionSegundosResuelta` es compatible;
+- no hay riesgo técnico bloqueante para fase 1.
+
 ## 7. Decisión
 
 Se adopta la **Opción C** con este orden:
@@ -202,6 +212,12 @@ type Letra = {
   instrumental: boolean;
   idFuente?: string;         // id del registro en la fuente
   urlFuente?: string;        // para atribución y reporte
+  duracionSegundosResuelta?: number; // duración del registro elegido
+  atribucion?: {             // crédito visible y aviso de licencia
+    texto: string;
+    url?: string;
+    licenciaAviso?: string;
+  };
 };
 
 type ResultadoLetra =
@@ -225,8 +241,30 @@ Reglas del contrato:
 - `fuente` siempre se muestra en la interfaz y acompaña a la letra.
 - `sincronizada` es `false` si no hay `lineas` utilizables.
 - `idioma` puede ser `null`; el modo pseudo-inglés solo se activa con `idioma === "en"` o con confirmación explícita del usuario.
+- `atribucion` alimenta el crédito visible. En fase 1: `texto: "Letra: LRCLIB"`, `url` al registro y `licenciaAviso` si aplica.
+- `duracionSegundosResuelta` permite detectar versiones distintas (estudio, directo, remix) y afinar la sincronización.
 - Los errores se modelan como resultado, no como excepción, para que la interfaz muestre estados claros.
 - `opciones.videoId` es solo para cache local y nunca viaja a la API.
+
+### Traducción: costura aparte
+
+La traducción no entra en `FuenteLetras`. Se define una interfaz separada:
+
+```ts
+type LetraTraducida = {
+  texto: string;
+  lineas?: LineaLetra[];
+  idiomaDestino: "es";
+  generada: true;            // siempre true: no es traducción oficial
+  fuenteTraduccion: string;  // "on-device" | proveedor
+};
+
+type TraductorLetra = {
+  traducir(letra: Letra, idiomaDestino: "es"): Promise<LetraTraducida>;
+};
+```
+
+Así se puede cambiar el motor de traducción (en dispositivo o servidor) sin tocar la obtención de letras, el matching ni la UI.
 
 ### Mapeo desde LRCLIB
 
@@ -240,6 +278,8 @@ Reglas del contrato:
 | `instrumental` | `instrumental` |
 | `idFuente` | `id` |
 | `urlFuente` | `https://lrclib.net/tracks/{id}` |
+| `duracionSegundosResuelta` | `duration` |
+| `atribucion` | `"Letra: LRCLIB"` + `https://lrclib.net/tracks/{id}` |
 
 ## 9. Arquitectura y flujo
 
@@ -260,17 +300,45 @@ flowchart TD
     K --> L
 ```
 
+### Dónde corre cada cosa (decisión de Architect)
+
+```mermaid
+flowchart LR
+    subgraph CS[Content script]
+        M[Extraer metadatos del reproductor]
+        U[Renderizar la UI]
+    end
+    subgraph SW[Service worker MV3]
+        N[NormalizadorMetadatos]
+        E[Emparejador]
+        C[CacheLetras]
+        F[Adaptador FuenteLetras]
+        L[Rate limit, backoff, circuit breaker]
+    end
+    M --> N --> E --> F
+    F <--> API[(LRCLIB)]
+    C <--> E
+    L <--> F
+    F --> U
+```
+
+- El **service worker** concentra la lógica de dominio: normalización, matching, cache, rate limit, backoff y circuit breaker. Es testeable sin navegador y evita duplicar llamadas por pestaña.
+- El **content script** solo extrae metadatos del reproductor y renderiza la UI. No hace matching ni guarda la lógica de proveedores.
+- Los permisos de host viven en el manifiesto y el service worker es el único que llama a `lrclib.net`.
+
 ### Costura de módulos
 
-- `FuenteLetras`: interfaz que implementa cada proveedor. Recibe una `ConsultaLetra` normalizada y devuelve `ResultadoLetra`.
+- `FuenteLetras`: interfaz estrecha que implementa cada proveedor. Recibe una `ConsultaLetra` normalizada y devuelve `ResultadoLetra`. No normaliza, no empareja y no cachea.
 - `NormalizadorMetadatos`: convierte títulos de YouTube en título y artista probables.
 - `Emparejador`: puntúa candidatos y decide si hay coincidencia suficiente.
 - `CacheLetras`: cache local con TTL y clave por firma normalizada.
 - `GeneradorPseudoIngles`: transforma solo texto en inglés; no busca letras.
-- `Traductor` (fase 2): traduce el texto original; no sustituye la letra.
+- `TraductorLetra` (fase 2): costura aparte que recibe la letra original y devuelve texto o líneas en español, marcados como generados. No sustituye la letra.
 - `Sincronizador` (fase 2): alinea `lineas` con `currentTime` del reproductor.
 
 La extensión no debe depender de selectores frágiles de YouTube para la letra. Los metadatos se obtienen de la forma más estable disponible y el flujo de letra no bloquea la reproducción.
+
+> **Nota MV3:** el service worker puede suspenderse. La cache y el estado de reintentos se guardan en `chrome.storage`, no en variables globales, y se rehidratan al despertar.
 
 ## 10. Estrategia de matching
 
@@ -325,6 +393,7 @@ Pseudo-inglés:   ai uána jóuld yor jánd
 
 ### Traducción al español
 
+- Se implementa detrás de `TraductorLetra`, separada de `FuenteLetras`.
 - Se traduce el texto original, nunca el pseudo-inglés.
 - Preferencia: traducción en el dispositivo si el navegador ofrece una API estable (por privacidad y coste).
 - Alternativa: servicio de traducción con cache y sin datos de usuario.
@@ -370,9 +439,10 @@ La cache de letras se guarda en el almacenamiento local de la extensión y se pu
 |---|---|---|---|
 | Letra de otra canción por metadatos sucios | Media | Alto | Normalización, puntuación, umbral estricto y estado vacío antes que letra incorrecta |
 | Canción no encontrada | Media | Medio | Variantes de búsqueda, cache negativa y enlace a LRCLIB para reportar |
-| Copyright o DMCA por mostrar letras | Media | Alto | Atribución, revisión legal antes de distribuir y proveedor licenciado en fase 3 |
+| Copyright o DMCA por mostrar letras | Media | Alto | Atribución, revisión legal antes de distribuir y proveedor licenciado en fase 3. Condiciona la distribución, no el prototipo local |
 | LRCLIB cambia o limita la API | Baja | Medio | Adaptador `FuenteLetras`, tests de contrato y plan de proveedor alternativo |
 | 429 o 503 | Media | Bajo | Cache, backoff, `Retry-After` y mensaje de reintento sin romper YouTube |
+| Ciclo de vida del service worker MV3 | Media | Medio | Cache y estado de reintentos en `chrome.storage`; rehidratar al despertar; no depender de memoria global |
 | Cambios en el DOM de YouTube | Media | Medio | No depender de selectores para la letra; usar la API del reproductor cuando sea posible |
 | Pseudo-inglés ininteligible | Media | Medio | Léxico de irregulares, set dorado y revisión manual; mantener original visible |
 | Traducción de baja calidad | Alta | Bajo | Mostrar original, marcar traducción como generada y permitir ocultarla |
@@ -386,14 +456,15 @@ La cache de letras se guarda en el almacenamiento local de la extensión y se pu
 
 - la ADR está en `docs/` y el issue #1 queda resuelto;
 - el contrato `obtenerLetra` está acordado;
-- Architect revisa la costura técnica y no hay objeciones bloqueantes.
+- Architect revisó la costura técnica el 2026-12-14 y no hay objeciones bloqueantes.
 
 ### Fase 1: letra original + pseudo-inglés
 
 **Incluye:**
 
 - adaptador LRCLIB;
-- normalización y matching;
+- normalización y matching en el service worker;
+- content script limitado a extraer metadatos y renderizar la UI;
 - cache;
 - estados de error y "sin letra";
 - atribución de fuente;
@@ -406,6 +477,7 @@ La cache de letras se guarda en el almacenamiento local de la extensión y se pu
 - los 4 casos restantes muestran "no encontrada", no una letra inventada;
 - el set dorado de pseudo-inglés (20 líneas) es determinista y pasa revisión manual;
 - una segunda visita a la misma canción funciona desde cache sin red;
+- tras suspender y despertar el service worker, la cache sigue disponible y no se duplican llamadas;
 - un 429 se maneja con `Retry-After` y la interfaz permite reintentar;
 - DevTools muestra peticiones solo a `lrclib.net` durante el flujo de letra.
 
@@ -442,13 +514,14 @@ La cache de letras se guarda en el almacenamiento local de la extensión y se pu
 
 ## 17. Decisiones abiertas
 
+**Resueltas por Architect (2026-12-14):** el matching corre en el service worker; el content script solo extrae metadatos y renderiza la UI; `TraductorLetra` es una costura separada de `FuenteLetras`; el contrato se amplía con `atribucion` y `duracionSegundosResuelta`.
+
 | # | Decisión | Quién | Cuándo |
 |---|---|---|---|
-| 1 | Confirmar la costura `FuenteLetras` y dónde corre el matching (service worker o content script) | Architect | Antes de fase 1 |
-| 2 | Modelo de distribución: uso local, repo público o tienda | jjesusdev | Antes de fase 3 |
-| 3 | Proveedor licenciado de fase 3 | jjesusdev | Al validar tracción |
-| 4 | Traducción en dispositivo o servidor | Architect + Implementer | Inicio de fase 2 |
-| 5 | Registrar LetraYa como app cliente en LRCLIB para subir el rate limit | Implementer | Antes de distribución pública |
+| 1 | Modelo de distribución: uso local, repo público o tienda | jjesusdev | Antes de fase 3 |
+| 2 | Proveedor licenciado de fase 3 | jjesusdev | Al validar tracción |
+| 3 | Traducción en dispositivo o servidor | Architect + Implementer | Inicio de fase 2 |
+| 4 | Registrar LetraYa como app cliente en LRCLIB para subir el rate limit | Implementer | Antes de distribución pública |
 
 ## 18. Referencias
 
