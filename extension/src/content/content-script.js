@@ -127,6 +127,7 @@ function crearAlmacenamientoPanel() {
 }
 
 async function iniciar() {
+  console.info("[LetraYa] content script iniciado");
   let ultimoVideoId = null;
   let solicitudActual = 0;
   let pendingRequestId = null; // para descartar respuestas viejas
@@ -139,10 +140,11 @@ async function iniciar() {
 
   async function solicitarLetraActual({ forzar = false } = {}) {
     const meta = extraerMetadatosBasicos();
-    if (!meta.videoId || !meta.cancion) {
-      // Si no hay título, ocultar panel y no pedir nada.
-      panel.destruir();
-      ultimoVideoId = null;
+    const videoId = obtenerVideoIdActual();
+    if (!meta || !videoId || !meta.cancion) {
+      console.info("[LetraYa] sin metadatos detectados todav?a", { videoId, meta });
+      // Sin t?tulo: no pedir letra a ciegas.
+      ultimoVideoId = videoId || null;
       return;
     }
 
@@ -161,15 +163,16 @@ async function iniciar() {
         }),
       );
 
-      // Descartar si vino de una petición anterior (video cambió).
-      if (respuesta?.payload?.solicitudId !== pendingRequestId) return;
-      if (respuesta?.solicitudId !== pendingRequestId) return;
+      // Descartar si vino de una petici?n anterior (video cambi?).
+      const idRespuesta = respuesta?.payload?.solicitudId ?? respuesta?.solicitudId;
+      if (idRespuesta !== pendingRequestId) return;
 
       const resultado =
         respuesta?.payload?.resultado ?? respuesta?.resultado ?? respuesta;
 
       panel.mostrarResultado(resultado);
     } catch (error) {
+      console.warn("[LetraYa] error al pedir letra", error);
       panel.mostrarResultado({ ok: false, motivo: "error" });
     }
   }
@@ -195,6 +198,19 @@ async function iniciar() {
   window.addEventListener("popstate", onNavegacion);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) onNavegacion();
+  });
+
+  // Alternar panel al hacer clic en el icono de la extensi?n.
+  chrome.runtime.onMessage.addListener((mensaje) => {
+    if (mensaje?.tipo === "LETRAYA_TOGGLE_PANEL") {
+      void (async () => {
+        await panel.montar();
+        panel.alternar();
+        // Si se abri? y hay video, intentar cargar.
+        const actual = obtenerVideoIdActual();
+        if (actual) void solicitarLetraActual({ forzar: false });
+      })();
+    }
   });
 
   // Arranque inicial.
