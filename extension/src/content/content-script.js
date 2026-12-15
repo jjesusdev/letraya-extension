@@ -1,12 +1,108 @@
 ﻿/**
- * Content script de LetraYa (YouTube).
- * Responsabilidad: extraer metadatos básicos y pintar el panel.
- * NO hace fetch directo a LRCLIB; pide la letra al service worker.
+ * Content script de LetraYa (YouTube) - v2 con detección robusta.
+ * Responsabilidad: extraer metadatos y pedir la letra al service worker.
+ * Sin fetch directo a LRCLIB.
  */
 
 import { crearMensajeObtenerLetra, TIPOS_MENSAJE } from "../compartido/mensajes.js";
 import { crearPanelLetra } from "./panel/panel-letra.js";
 
+/** IDs y selectores primarios y secundarios para la extracción de YouTube. */
+const SELECCIONADORES_TITULO = [
+  // Primario: del metadato del reproductor (más estable)
+  "h1.ytd-watch-metadata yt-formatted-string",
+  // Secundario: del meta tag og:title
+  'meta[property="og:title"]',
+  // Tercero: del title de la página
+  "title",
+];
+
+/** Selectores para el canal/artista. */
+const SELECCIONADORES_CANAL = [
+  "ytd-channel-name a",
+  "#channel-name a",
+  "ytd-video-owner-renderer a",
+];
+
+/** Extiende un objeto con otro, sobrescribiendo undefined. */
+function extender(original, ampliación) {
+  const resultado = { ...original };
+  for (const [k, v] of Object.entries(ampliación)) {
+    if (v !== undefined && v !== null) resultado[k] = v;
+  }
+  return resultado;
+}
+
+/** Intenta extraer el título usando la lista de selectores. */
+function extraerTitulo() {
+  for (const sel of SELECCIONADORES_TITULO) {
+    try {
+      const elem = document.querySelector(sel);
+      if (elem) {
+        const texto = (elem.textContent || elem.getAttribute("content") || "").trim();
+        if (texto.length > 2) return texto;
+      }
+    } catch {
+      // selector fallido, pasar al siguiente
+    }
+  }
+  return null;
+}
+
+/** Intenta extraer la duración del video en segundos. */
+function extraerDuracion() {
+  // YouTube pone la duración en varios lugares.
+  // 1) El badge "4:32" dentro del título o al lado.
+  const badge = document.querySelector("span.ytduration");
+  if (badge) {
+    const texto = (badge.textContent || "").trim();
+    const m = texto.match(/^(\d+):(\d+)$/);
+    if (m) {
+      const minutos = Number(m[1]);
+      const segundos = Number(m[2]);
+      if (minutos >= 0 && segundos >= 0 && segundos < 60) return minutos * 60 + segundos;
+    }
+  }
+  // 2) Desde ytInitialPlayerResponse (si está inyectado por YouTube).
+  try {
+    const playerResponse = window.ytInitialPlayerResponse;
+    if (playerResponse && playerResponse.videoDetails) {
+      const durMs = playerResponse.videoDetails.lengthSeconds * 1000;
+      return Math.round(durMs / 1000);
+    }
+  } catch {
+    // ignored
+  }
+  return null;
+}
+
+/** Extrae título, canal y videoId usando la mejor estrategia disponible. */
+function extraerMetadatosBasicos() {
+  const titulo = extraerTitulo();
+  if (!titulo) return null;
+
+  // Canal: probar selectores en cascada.
+  let canal = "";
+  for (const sel of SELECCIONADORES_CANAL) {
+    try {
+      const elem = document.querySelector(sel);
+      if (elem) {
+        canal = (elem.textContent || "").trim();
+        if (canal) break;
+      }
+    } catch {
+      // continue
+    }
+  }
+
+  const videoId = obtenerVideoIdActual();
+
+  const duracionSegundos = extraerDuracion();
+
+  return { cancion: titulo, artista: canal, videoId, duracionSegundos };
+}
+
+/** Obtiene el videoId actual de la URL de YouTube. */
 function obtenerVideoIdActual() {
   try {
     const url = new URL(globalThis.location?.href ?? "");
@@ -16,24 +112,7 @@ function obtenerVideoIdActual() {
   }
 }
 
-function limpiarTexto(valor) {
-  return String(valor ?? "").replace(/\s+/g, " ").trim();
-}
-
-function extraerMetadatosBasicos() {
-  const titulo =
-    limpiarTexto(document.querySelector("h1.ytd-watch-metadata yt-formatted-string")?.textContent) ||
-    limpiarTexto(document.querySelector("meta[name='title']")?.getAttribute("content")) ||
-    limpiarTexto(document.title.replace(/- YouTube\s*$/, ""));
-
-  const canal =
-    limpiarTexto(document.querySelector("ytd-channel-name a")?.textContent) ||
-    limpiarTexto(document.querySelector("#channel-name a")?.textContent) ||
-    limpiarTexto(document.querySelector("ytd-video-owner-renderer a")?.textContent);
-
-  return { cancion: titulo, artista: canal, videoId: obtenerVideoIdActual() };
-}
-
+/** Crea el almacenamiento local del panel (chrome.storage). */
 function crearAlmacenamientoPanel() {
   return {
     async obtener(clave) {
@@ -50,6 +129,7 @@ function crearAlmacenamientoPanel() {
 async function iniciar() {
   let ultimoVideoId = null;
   let solicitudActual = 0;
+  let pendingRequestId = null; // para descartar respuestas viejas
 
   const panel = crearPanelLetra({
     documento: document,
@@ -60,46 +140,52 @@ async function iniciar() {
   async function solicitarLetraActual({ forzar = false } = {}) {
     const meta = extraerMetadatosBasicos();
     if (!meta.videoId || !meta.cancion) {
-      return;
-    }
-    if (!forzar && meta.videoId === ultimoVideoId) return;
-    ultimoVideoId = meta.videoId;
-
-    await panel.montar();
-    panel.mostrarCargando();
-
-    const solicitudId = `${Date.now()}-${++solicitudActual}`;
-    let respuesta;
-    try {
-      respuesta = await chrome.runtime.sendMessage(
-        crearMensajeObtenerLetra({
-          ...meta,
-          solicitudId,
-        }),
-      );
-    } catch {
-      panel.mostrarResultado({ ok: false, motivo: "error" });
-      return;
-    }
-
-    // Ignorar respuestas viejas.
-    if (solicitudId !== `${solicitudId}`) return;
-    const resultado = respuesta?.payload?.resultado ?? respuesta?.resultado ?? respuesta;
-    const videoIdRespuesta = respuesta?.payload?.videoId;
-    if (videoIdRespuesta && videoIdRespuesta !== obtenerVideoIdActual()) return;
-
-    panel.mostrarResultado(resultado);
-  }
-
-  function onNavegacion() {
-    // YouTube es SPA: detectar cambio de video.
-    const actual = obtenerVideoIdActual();
-    if (!actual) {
+      // Si no hay título, ocultar panel y no pedir nada.
       panel.destruir();
       ultimoVideoId = null;
       return;
     }
+
+    if (!forzar && meta.videoId === ultimoVideoId) return;
+    ultimoVideoId = meta.videoId;
+
+    pendingRequestId = `${Date.now()}-${++solicitudActual}`;
+    await panel.montar();
+    panel.mostrarCargando();
+
+    try {
+      const respuesta = await chrome.runtime.sendMessage(
+        crearMensajeObtenerLetra({
+          ...meta,
+          solicitudId: pendingRequestId,
+        }),
+      );
+
+      // Descartar si vino de una petición anterior (video cambió).
+      if (respuesta?.payload?.solicitudId !== pendingRequestId) return;
+      if (respuesta?.solicitudId !== pendingRequestId) return;
+
+      const resultado =
+        respuesta?.payload?.resultado ?? respuesta?.resultado ?? respuesta;
+
+      panel.mostrarResultado(resultado);
+    } catch (error) {
+      panel.mostrarResultado({ ok: false, motivo: "error" });
+    }
+  }
+
+  /** Detecta cambio de video en la SPA de YouTube y pide la letra del nuevo video. */
+  function onNavegacion() {
+    const actual = obtenerVideoIdActual();
+    if (!actual) {
+      panel.destruir();
+      ultimoVideoId = null;
+      pendingRequestId = null;
+      return;
+    }
     if (actual !== ultimoVideoId) {
+      // Cancela cualquier petición anterior pendiente.
+      pendingRequestId = null;
       void solicitarLetraActual();
     }
   }
