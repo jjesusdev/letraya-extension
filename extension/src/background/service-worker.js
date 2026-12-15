@@ -8,6 +8,7 @@ import { crearFuenteLrclib } from "./adaptadores/lrclib/lrclib-fuente.js";
 import { crearFuenteLyricsOvh } from "./adaptadores/lyrics-ovh/lyrics-ovh-fuente.js";
 import { crearFuenteMulti } from "./adaptadores/fuente-multi.js";
 import { crearServicioObtenerLetra } from "./aplicacion/obtener-letra.js";
+import { crearTraductorMyMemory } from "./adaptadores/traductor-mymemory.js";
 
 const fuenteLetras = crearFuenteMulti({
   fuentes: [
@@ -16,6 +17,7 @@ const fuenteLetras = crearFuenteMulti({
   ],
 });
 const servicioObtenerLetra = crearServicioObtenerLetra({ fuenteLetras });
+const traductor = crearTraductorMyMemory();
 
 const TIPOS_MENSAJE = Object.freeze({
   OBTENER_LETRA: "LETRAYA_OBTENER_LETRA",
@@ -23,6 +25,7 @@ const TIPOS_MENSAJE = Object.freeze({
   PING: "LETRAYA_PING",
   BORRAR_CACHE: "LETRAYA_BORRAR_CACHE",
   TOGGLE_PANEL: "LETRAYA_TOGGLE_PANEL",
+  TRADUCIR: "LETRAYA_TRADUCIR",
 });
 
 /**
@@ -62,6 +65,21 @@ chrome.runtime.onMessage.addListener((mensaje, _sender, sendResponse) => {
     (async () => {
       await servicioObtenerLetra.borrarCache();
       sendResponse({ ok: true, borrada: true });
+    })();
+    return true;
+  }
+
+  if (mensaje.tipo === TIPOS_MENSAJE.TRADUCIR) {
+    (async () => {
+      try {
+        const r = await traductor.traducir(mensaje.payload?.texto ?? "", {
+          idiomaOrigen: mensaje.payload?.idiomaOrigen || "en",
+          idiomaDestino: mensaje.payload?.idiomaDestino || "es",
+        });
+        sendResponse(r);
+      } catch (error) {
+        sendResponse({ ok: false, motivo: "error" });
+      }
     })();
     return true;
   }

@@ -13,6 +13,8 @@ const ESTILOS = `
 #letraya-panel .letraya-cabecera{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
 #letraya-panel .letraya-titulo{font-weight:600;font-size:14px;margin:0}
 #letraya-panel .letraya-boton{border:1px solid #ccc;background:#f8f8f8;border-radius:16px;padding:4px 10px;cursor:pointer;font-size:12px}
+#letraya-panel .letraya-boton[data-activo="true"]{background:#0f0f0f;color:#fff;border-color:#0f0f0f}
+#letraya-panel .letraya-modos{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 8px}
 #letraya-panel .letraya-estado{color:#606060;padding:8px 0}
 #letraya-panel .letraya-texto{white-space:pre-wrap;margin:8px 0}
 #letraya-panel .letraya-atribucion{font-size:12px;color:#606060;margin-top:10px}
@@ -49,10 +51,15 @@ export function crearPanelLetra(opciones) {
     async guardar() {},
   };
   const onReintentar = opciones.onReintentar ?? (() => {});
+  const generarPseudoIngles = opciones.generarPseudoIngles ?? null;
+  const pedirTraduccion = opciones.pedirTraduccion ?? null;
 
   let raiz = null;
   let cuerpo = null;
   let abierto = true;
+  let ultimoResultado = null;
+  let modoActual = "original";
+  let cacheTraduccion = { textoOriginal: null, texto: null };
 
   async function leerPreferencia() {
     try {
@@ -130,22 +137,120 @@ export function crearPanelLetra(opciones) {
     cuerpo.appendChild(aviso);
   }
 
+  function detectarIdioma(letra) {
+    const idioma = String(letra?.idioma || "").toLowerCase();
+    if (idioma) return idioma;
+    const t = String(letra?.texto || "");
+    if (/[?-??-??-?]/.test(t)) return "ja";
+    if (/[?-?]/.test(t)) return "ko";
+    if (/[?????????]/i.test(t)) return "es";
+    const comunes = /\b(the|you|and|love|me|my|i|to|we|baby|yeah|oh|it's|don't|i'm)\b/i;
+    if (comunes.test(t)) return "en";
+    return null;
+  }
+
+  function obtenerTextoModo(letra, modo) {
+    const texto = textoSeguro(letra?.texto);
+    if (modo === "original") return { texto, aviso: "" };
+    if (modo === "pseudo") {
+      if (typeof generarPseudoIngles === "function") {
+        const idioma = detectarIdioma(letra);
+        const r = generarPseudoIngles(texto, { idioma: idioma || "en", forzar: idioma == null });
+        if (r?.generado && r?.texto) {
+          return { texto: r.texto, aviso: r.advertencia || "Pronunciaci?n aproximada para hispanohablantes (no es traducci?n)." };
+        }
+        return { texto, aviso: r?.advertencia || "Pseudo-ingl?s disponible solo para letras en ingl?s." };
+      }
+      return { texto, aviso: "Modo pseudo-ingl?s no disponible en esta versi?n." };
+    }
+    if (modo === "es") {
+      const idioma = detectarIdioma(letra);
+      if (idioma === "es") return { texto, aviso: "La letra ya est? en espa?ol." };
+      if (cacheTraduccion.textoOriginal === texto && cacheTraduccion.texto) {
+        return { texto: cacheTraduccion.texto, aviso: "Traducci?n autom?tica al espa?ol (puede contener errores)." };
+      }
+      if (typeof pedirTraduccion === "function") {
+        return pedirTraduccion(texto, idioma).then((r) => {
+          if (r?.ok && r?.texto) {
+            cacheTraduccion = { textoOriginal: texto, texto: r.texto };
+            return { texto: r.texto, aviso: "Traducci?n autom?tica al espa?ol (puede contener errores)." };
+          }
+          return { texto, aviso: "No se pudo traducir ahora. Se muestra la letra original." };
+        }).catch(() => ({ texto, aviso: "No se pudo traducir ahora. Se muestra la letra original." }));
+      }
+      return { texto, aviso: "Traducci?n no disponible todav?a (fase 2)." };
+    }
+    return { texto, aviso: "" };
+  }
+
+  function renderModos(letra) {
+    const modos = crearNodo(documento, "div", { className: "letraya-modos" });
+    const idioma = detectarIdioma(letra);
+    const defs = [
+      { id: "original", label: "Original" },
+      { id: "pseudo", label: "Pseudo-ingl?s", soloIngles: true },
+      { id: "es", label: "Espa?ol" },
+    ];
+    for (const def of defs) {
+      const mostrar = !def.soloIngles || idioma === "en" || idioma == null;
+      if (!mostrar) continue;
+      const b = crearNodo(documento, "button", {
+        className: "letraya-boton",
+        type: "button",
+        "data-modo": def.id,
+        "data-activo": String(modoActual === def.id),
+      }, def.label);
+      b.onclick = () => { void cambiarModo(def.id); };
+      modos.appendChild(b);
+    }
+    return modos;
+  }
+
+  async function cambiarModo(nuevoModo) {
+    modoActual = nuevoModo;
+    if (ultimoResultado?.ok && ultimoResultado?.letra) {
+      await renderLetra(ultimoResultado.letra);
+    }
+  }
+
   function renderLetra(letra) {
     limpiarCuerpo();
-    const texto = crearNodo(documento, "div", { className: "letraya-texto", "data-letraya": "texto" }, textoSeguro(letra?.texto));
-    cuerpo.appendChild(texto);
+    cuerpo.appendChild(renderModos(letra));
 
-    const atrib = letra?.atribucion ?? { texto: "Letra: LRCLIB", url: letra?.urlFuente };
-    const atribDiv = crearNodo(documento, "div", { className: "letraya-atribucion" });
-    const label = crearNodo(documento, "span", {}, textoSeguro(atrib?.texto || "Letra: fuente externa"));
-    atribDiv.appendChild(label);
-    if (atrib?.url) {
-      atribDiv.appendChild(crearNodo(documento, "span", {}, " · "));
-      const a = crearNodo(documento, "a", { href: atrib.url, target: "_blank", rel: "noopener noreferrer" }, "Ver fuente");
-      atribDiv.appendChild(a);
+    const aplicar = ({ texto, aviso }) => {
+      // limpiar solo contenido previo de texto/atribuci?n/avisos, conservar modos
+      const prev = cuerpo.querySelector('[data-letraya="texto"]');
+      if (prev) prev.remove();
+      // remove old attrib/aviso nodes (simple: re-render modes + content)
+      // easier: render full block after modes
+      const existentes = Array.from(cuerpo.children || []).filter((n) => !n.className?.includes("letraya-modos"));
+      for (const n of existentes) n.remove();
+
+      const textoNodo = crearNodo(documento, "div", { className: "letraya-texto", "data-letraya": "texto", "data-modo": modoActual }, textoSeguro(texto));
+      cuerpo.appendChild(textoNodo);
+
+      const atrib = letra?.atribucion ?? { texto: "Letra: LRCLIB", url: letra?.urlFuente };
+      const atribDiv = crearNodo(documento, "div", { className: "letraya-atribucion" });
+      const label = crearNodo(documento, "span", {}, textoSeguro(atrib?.texto || "Letra: fuente externa"));
+      atribDiv.appendChild(label);
+      if (atrib?.url) {
+        atribDiv.appendChild(crearNodo(documento, "span", {}, " ? "));
+        const a = crearNodo(documento, "a", { href: atrib.url, target: "_blank", rel: "noopener noreferrer" }, "Ver fuente");
+        atribDiv.appendChild(a);
+      }
+      cuerpo.appendChild(atribDiv);
+      if (aviso) {
+        cuerpo.appendChild(crearNodo(documento, "div", { className: "letraya-aviso" }, aviso));
+      }
+      renderAviso();
+    };
+
+    const res = obtenerTextoModo(letra, modoActual);
+    if (res && typeof res.then === "function") {
+      aplicar({ texto: "Traduciendo...", aviso: "" });
+      return res.then(aplicar);
     }
-    cuerpo.appendChild(atribDiv);
-    renderAviso();
+    return aplicar(res);
   }
 
   async function montar() {
@@ -213,6 +318,9 @@ export function crearPanelLetra(opciones) {
   function mostrarResultado(resultado) {
     if (!raiz) return;
     if (!abierto) abrir();
+    ultimoResultado = resultado;
+    cacheTraduccion = { textoOriginal: null, texto: null };
+    modoActual = "original";
     if (!resultado || typeof resultado !== "object") {
       renderEstado("error", "No se pudo mostrar la letra.", true);
       return;
@@ -222,7 +330,7 @@ export function crearPanelLetra(opciones) {
         renderEstado("instrumental", "Esta pista parece instrumental.");
         return;
       }
-      renderLetra(resultado.letra);
+      void renderLetra(resultado.letra);
       return;
     }
 
