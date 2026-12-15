@@ -1,0 +1,162 @@
+[
+  {
+    "nombre": "live en vez de estudio",
+    "consulta": {
+      "cancion": "Fix You",
+      "artista": "Coldplay",
+      "duracionSegundos": 295
+    },
+    "candidato": {
+      "trackName": "Fix You (Live)",
+      "artistName": "Coldplay",
+      "duration": 360,
+      "instrumental": false,
+      "id": 1
+    },
+    "esperado": "no_encontrada"
+  },
+  {
+    "nombre": "cover por otro artista",
+    "consulta": {
+      "cancion": "Imagine",
+      "artista": "John Lennon",
+      "duracionSegundos": 187
+    },
+    "candidato": {
+      "trackName": "Imagine",
+      "artistName": "A Perfect Circle",
+      "duration": 255,
+      "instrumental": false,
+      "id": 2
+    },
+    "esperado": "no_encontrada"
+  },
+  {
+    "nombre": "remix con duración distinta",
+    "consulta": {
+      "cancion": "Blinding Lights",
+      "artista": "The Weeknd",
+      "duracionSegundos": 200
+    },
+    "candidato": {
+      "trackName": "Blinding Lights (Remix)",
+      "artistName": "The Weeknd",
+      "duration": 233,
+      "instrumental": false,
+      "id": 3
+    },
+    "esperado": "no_encontrada"
+  },
+  {
+    "nombre": "karaoke",
+    "consulta": {
+      "cancion": "Hello",
+      "artista": "Adele",
+      "duracionSegundos": 295
+    },
+    "candidato": {
+      "trackName": "Hello (Karaoke Version)",
+      "artistName": "Karaoke All Hits",
+      "duration": 295,
+      "instrumental": false,
+      "id": 4
+    },
+    "esperado": "no_encontrada"
+  },
+  {
+    "nombre": "tutorial de guitarra",
+    "consulta": {
+      "cancion": "Wonderwall",
+      "artista": "Oasis",
+      "duracionSegundos": 258
+    },
+    "candidato": {
+      "trackName": "Wonderwall Guitar Tutorial",
+      "artistName": "Guitar Lessons",
+      "duration": 600,
+      "instrumental": false,
+      "id": 5
+    },
+    "esperado": "no_encontrada"
+  },
+  {
+    "nombre": "canción diferente mismo artista",
+    "consulta": {
+      "cancion": "Yellow",
+      "artista": "Coldplay",
+      "duracionSegundos": 273
+    },
+    "candidato": {
+      "trackName": "Clocks",
+      "artistName": "Coldplay",
+      "duration": 307,
+      "instrumental": false,
+      "id": 6
+    },
+    "esperado": "no_encontrada"
+  },
+  {
+    "nombre": "artista diferente misma canción nombre",
+    "consulta": {
+      "cancion": "Hello",
+      "artista": "Adele",
+      "duracionSegundos": 295
+    },
+    "candidato": {
+      "trackName": "Hello",
+      "artistName": "Lionel Richie",
+      "duration": 316,
+      "instrumental": false,
+      "id": 7
+    },
+    "esperado": "no_encontrada"
+  },
+  {
+    "nombre": "versión acústica duración muy distinta",
+    "consulta": {
+      "cancion": "Shape of You",
+      "artista": "Ed Sheeran",
+      "duracionSegundos": 263
+    },
+    "candidato": {
+      "trackName": "Shape of You (Acoustic)",
+      "artistName": "Ed Sheeran",
+      "duration": 181,
+      "instrumental": false,
+      "id": 8
+    },
+    "esperado": "no_encontrada"
+  },
+  {
+    "nombre": "cover live",
+    "consulta": {
+      "cancion": "Bohemian Rhapsody",
+      "artista": "Queen",
+      "duracionSegundos": 354
+    },
+    "candidato": {
+      "trackName": "Bohemian Rhapsody (Live Cover)",
+      "artistName": "Glee Cast",
+      "duration": 300,
+      "instrumental": false,
+      "id": 9
+    },
+    "esperado": "no_encontrada"
+  },
+  {
+    "nombre": "mashup titulo no coincide",
+    "consulta": {
+      "cancion": "Bad Guy",
+      "artista": "Billie Eilish",
+      "duracionSegundos": 194
+    },
+    "candidato": {
+      "trackName": "Bad Guy and Old Town Road Mashup",
+      "artistName": "DJ Mix",
+      "duration": 210,
+      "instrumental": false,
+      "id": 10
+    },
+    "esperado": "no_encontrada"
+  }
+]
