@@ -6,6 +6,7 @@
 
 import { crearMensajeObtenerLetra, TIPOS_MENSAJE } from "../compartido/mensajes.js";
 import { crearPanelLetra } from "./panel/panel-letra.js";
+import { generarPseudoIngles } from "../pseudo-ingles/generador-pseudo-ingles.js";
 
 /** IDs y selectores primarios y secundarios para la extracción de YouTube. */
 const SELECCIONADORES_TITULO = [
@@ -136,6 +137,17 @@ async function iniciar() {
     documento: document,
     almacenamiento: crearAlmacenamientoPanel(),
     onReintentar: () => solicitarLetraActual({ forzar: true }),
+    generarPseudoIngles: (texto, opciones) => generarPseudoIngles(texto, opciones),
+    pedirTraduccion: async (texto, idiomaOrigen) => {
+      try {
+        return await chrome.runtime.sendMessage({
+          tipo: "LETRAYA_TRADUCIR",
+          payload: { texto, idiomaOrigen: idiomaOrigen || "en", idiomaDestino: "es" },
+        });
+      } catch (e) {
+        return { ok: false, motivo: "error" };
+      }
+    },
   });
 
   async function solicitarLetraActual({ forzar = false } = {}) {
