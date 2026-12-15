@@ -1,17 +1,20 @@
 ﻿/**
  * Service worker MV3 de LetraYa.
  * Punto de entrada: registra listeners y compone dependencias.
- * La lógica de orquestación completa llegará en tickets siguientes.
+ * La orquestación usa cache en chrome.storage.local (rehidratable).
  */
 
 import { crearFuenteLrclib } from "./adaptadores/lrclib/lrclib-fuente.js";
+import { crearServicioObtenerLetra } from "./aplicacion/obtener-letra.js";
 
 const fuenteLetras = crearFuenteLrclib();
+const servicioObtenerLetra = crearServicioObtenerLetra({ fuenteLetras });
 
 const TIPOS_MENSAJE = Object.freeze({
   OBTENER_LETRA: "LETRAYA_OBTENER_LETRA",
   RESULTADO_LETRA: "LETRAYA_RESULTADO_LETRA",
   PING: "LETRAYA_PING",
+  BORRAR_CACHE: "LETRAYA_BORRAR_CACHE",
 });
 
 /**
@@ -27,7 +30,7 @@ async function manejarObtenerLetra(payload) {
     videoId: payload?.videoId,
   };
 
-  return fuenteLetras.obtener(consulta);
+  return servicioObtenerLetra.obtenerLetra(consulta);
 }
 
 chrome.runtime.onMessage.addListener((mensaje, _sender, sendResponse) => {
@@ -36,6 +39,14 @@ chrome.runtime.onMessage.addListener((mensaje, _sender, sendResponse) => {
   if (mensaje.tipo === TIPOS_MENSAJE.PING) {
     sendResponse({ ok: true, nombre: "LetraYa", estado: "activo" });
     return false;
+  }
+
+  if (mensaje.tipo === TIPOS_MENSAJE.BORRAR_CACHE) {
+    (async () => {
+      await servicioObtenerLetra.borrarCache();
+      sendResponse({ ok: true, borrada: true });
+    })();
+    return true;
   }
 
   if (mensaje.tipo === TIPOS_MENSAJE.OBTENER_LETRA) {
