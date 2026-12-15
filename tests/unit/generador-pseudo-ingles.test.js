@@ -17,15 +17,12 @@ async function cargarSetDorado() {
   return JSON.parse(await readFile(url, "utf8"));
 }
 
-test("puedeGenerarPseudoIngles solo para idioma en (o forzado por llamador)", () => {
-  assert.equal(puedeGenerarPseudoIngles("en"), true);
-  assert.equal(puedeGenerarPseudoIngles("EN"), true);
+test("puedeGenerarPseudoIngles detecta idioma soportado (incluye forzado desde UI)", () => {
   assert.equal(puedeGenerarPseudoIngles({ idioma: "en" }), true);
-  assert.equal(puedeGenerarPseudoIngles("es"), false);
-  assert.equal(puedeGenerarPseudoIngles("ja"), false);
-  assert.equal(puedeGenerarPseudoIngles("ko"), false);
-  assert.equal(puedeGenerarPseudoIngles(null), false);
-  assert.equal(puedeGenerarPseudoIngles(undefined), false);
+  assert.equal(puedeGenerarPseudoIngles("en"), true);
+  assert.equal(puedeGenerarPseudoIngles({ idioma: "es" }), true); // ahora soportado
+  assert.equal(puedeGenerarPseudoIngles({ idioma: "ja" }), true);
+  assert.equal(puedeGenerarPseudoIngles({}), false);
 });
 
 test("set dorado: 20 líneas producen la salida esperada", async () => {
@@ -77,7 +74,8 @@ test("con idioma en pero texto vacío no genera", () => {
 test("con forzar=true permite generar aunque el idioma no sea en (uso explícito)", () => {
   const resultado = generarPseudoIngles("hello", { idioma: "es", forzar: true });
   assert.equal(resultado.generado, true);
-  assert.equal(resultado.texto, "jelóu");
+  // Para idioma es se usa lectura latina simplificada (no reglas de inglés).
+  assert.equal(resultado.texto, "hello");
 });
 
 test("conserva saltos de línea y puntuación", () => {

@@ -1,22 +1,25 @@
-﻿/**
- * Generador de pseudo-inglés (pronunciación aproximada para hispanohablantes).
- * Módulo puro: sin red, sin DOM, sin chrome.*, sin LLM.
+/**
+ * Generador de pronunciaci?n aproximada para hispanohablantes.
+ * M?dulo puro: sin red, sin DOM, sin chrome.*, sin LLM.
  * Misma entrada => misma salida.
+ *
+ * - Ingl?s: reglas fon?ticas EN -> lectura en espa?ol (pseudo-ingl?s).
+ * - Japon?s/Coreano: romanizaci?n b?sica -> lectura en espa?ol.
+ * - Otros idiomas latinos: se devuelve lectura simplificada (ya legible) con aviso.
  */
 
 import { LEXICO_IRREGULARES } from "./lexico-irregulares.js";
 import { normalizarPalabra, transformarPalabra } from "./reglas.js";
+import { romanizarPorIdioma } from "./romanizar.js";
 
 const IDIOMA_INGLES = "en";
 const AVISO_GENERADO =
-  "Pronunciación generada (pseudo-inglés): aproximación, no traducción.";
+  "Pronunciaci?n generada (pseudo-ingl?s): aproximaci?n, no traducci?n.";
+const AVISO_ROMANIZADO =
+  "Pronunciaci?n aproximada (romanizaci?n): gu?a para cantar, no traducci?n.";
+const AVISO_LATINO =
+  "Pronunciaci?n aproximada: lectura simplificada para hispanohablantes.";
 
-/**
- * Indica si se puede generar pseudo-inglés para la letra indicada.
- * Solo se activa para inglés (o cuando el llamador ya validó el idioma).
- * @param {{ idioma?: string | null } | string | null | undefined} letraOIdioma
- * @returns {boolean}
- */
 export function puedeGenerarPseudoIngles(letraOIdioma) {
   const idioma =
     typeof letraOIdioma === "string"
@@ -24,39 +27,25 @@ export function puedeGenerarPseudoIngles(letraOIdioma) {
       : letraOIdioma && typeof letraOIdioma === "object"
         ? letraOIdioma.idioma
         : null;
-  return typeof idioma === "string" && idioma.trim().toLowerCase() === IDIOMA_INGLES;
+  // ahora soporta todos los idiomas (modo forzado por defecto desde UI)
+  return typeof idioma === "string" && idioma.trim().length > 0;
 }
 
-/**
- * Convierte una palabra en inglés a su forma pseudo-inglés.
- * Conserva mayúsculas iniciales de forma simple.
- * @param {string} palabra
- * @returns {string}
- */
-function convertirPalabra(palabra) {
+function convertirPalabraIngles(palabra) {
   const clave = normalizarPalabra(palabra);
   if (clave === "") return palabra;
-
   const irregular = LEXICO_IRREGULARES[clave];
   const base = irregular ?? transformarPalabra(clave);
   return aplicarMayusculaComoOriginal(palabra, base);
 }
 
-/**
- * Replica capitalización simple (MAYÚSCULA, Capitalizada, minúscula).
- * @param {string} original
- * @param {string} convertido
- * @returns {string}
- */
 function aplicarMayusculaComoOriginal(original, convertido) {
   if (!convertido) return convertido;
   const letras = Array.from(original).filter((c) => /\p{L}/u.test(c)).join("");
   if (letras.length === 0) return convertido;
-
   if (letras.length > 1 && letras === letras.toUpperCase()) {
     return convertido.toUpperCase();
   }
-
   const primeraLetraOriginal = Array.from(original).find((c) => /\p{L}/u.test(c));
   if (primeraLetraOriginal && primeraLetraOriginal === primeraLetraOriginal.toUpperCase()) {
     return capitalizar(convertido);
@@ -72,29 +61,58 @@ function capitalizar(texto) {
   return chars.join("");
 }
 
-/**
- * Convierte un texto (puede tener varias líneas) a pseudo-inglés.
- * Preserva saltos de línea, espacios y puntuación.
- * @param {string} texto
- * @returns {string}
- */
-function convertirTexto(texto) {
-  // Separa en tokens de letras/apóstrofes y todo lo demás (puntuación, espacios, números).
+function convertirTextoIngles(texto) {
   const partes = texto.match(/[\p{L}']+|[^\p{L}']+/gu) ?? [texto];
   return partes
     .map((parte) => {
-      if (/^[\p{L}']+$/u.test(parte)) return convertirPalabra(parte);
+      if (/^[\p{L}']+$/u.test(parte)) return convertirPalabraIngles(parte);
       return parte;
     })
     .join("");
 }
 
+function aLecturaEspanola(texto) {
+  // Mapea romaji/lat?n a lectura m?s "espa?ola"
+  return String(texto ?? "")
+    .replace(/sh/gi, "sh")
+    .replace(/ch/gi, "ch")
+    .replace(/tsu/gi, "tsu")
+    .replace(/shi/gi, "shi")
+    .replace(/chi/gi, "chi")
+    .replace(/ji/gi, "yi")
+    .replace(/j/gi, "y")
+    .replace(/w/gi, "u")
+    .replace(/y([aeiou])/gi, "y$1")
+    .replace(/r/gi, "r")
+    .replace(/z/gi, "s")
+    .replace(/v/gi, "b")
+    .replace(/ph/gi, "f")
+    .replace(/th/gi, "t")
+    .replace(/oo/gi, "u")
+    .replace(/ee/gi, "i")
+    .replace(/ou/gi, "ou")
+    .replace(/kh/gi, "j")
+    .replace(/ng/g, "ng");
+}
+
+function convertirTextoPorIdioma(texto, idioma) {
+  const lang = String(idioma || "en").toLowerCase();
+  if (lang === "en") {
+    return { texto: convertirTextoIngles(texto), aviso: AVISO_GENERADO };
+  }
+  if (lang === "ja" || lang === "ko") {
+    const r = romanizarPorIdioma(texto, lang);
+    return { texto: aLecturaEspanola(r.texto), aviso: AVISO_ROMANIZADO };
+  }
+  // Idiomas latinos / otros: dejar legible, con una normalizaci?n suave.
+  return { texto: aLecturaEspanola(String(texto ?? "")), aviso: AVISO_LATINO };
+}
+
 /**
- * Genera pseudo-inglés a partir de la letra original en inglés.
+ * Genera pronunciaci?n aproximada.
  *
- * @param {string} texto - Letra original en inglés.
+ * @param {string} texto
  * @param {{ idioma?: string | null, forzar?: boolean }} [opciones]
- * @returns {{ texto: string, generado: true, idioma: "en", aviso: string } | { texto: null, generado: false, idioma: string | null, motivo: "idioma_no_soportado" | "texto_vacio" }}
  */
 export function generarPseudoIngles(texto, opciones = {}) {
   const idioma = opciones.idioma ?? IDIOMA_INGLES;
@@ -119,11 +137,12 @@ export function generarPseudoIngles(texto, opciones = {}) {
     };
   }
 
+  const convertido = convertirTextoPorIdioma(texto, idiomaNormalizado || "en");
   return {
-    texto: convertirTexto(texto),
+    texto: convertido.texto,
     generado: true,
-    idioma: IDIOMA_INGLES,
-    aviso: AVISO_GENERADO,
+    idioma: idiomaNormalizado || IDIOMA_INGLES,
+    aviso: convertido.aviso,
   };
 }
 
