@@ -1,12 +1,32 @@
-﻿/**
+/**
  * Adaptador FuenteLetras sobre LRCLIB.
- * - No cachea.
- * - No normaliza metadatos.
- * - No decide el matching final: ante /get sin resultado, devuelve candidatos de /search.
+ * - Normaliza metadatos (quita ruido de YouTube).
+ * - Prueba /get exacto y luego /search.
+ * - Elige el mejor candidato con emparejador estricto (no acepta letra de otra canci?n).
  */
 
 import { obtenerPorGet, buscarPorSearch } from "./lrclib-cliente.js";
 import { mapearRegistroLrclib } from "./lrclib-mapeador.js";
+import { normalizarMetadatos } from "../../dominio/normalizador-metadatos.js";
+import { elegirMejorCandidato } from "../../dominio/emparejador.js";
+
+function esOkStatus(status) {
+  return status === 200;
+}
+
+function motivoPorStatus(status, headers) {
+  if (status === 0) return { ok: false, motivo: "sin_conexion" };
+  if (status === 429 || status === 503) {
+    const retryAfter = headers?.get?.("retry-after");
+    const segundos = retryAfter ? Number(retryAfter) : NaN;
+    return {
+      ok: false,
+      motivo: "limite",
+      ...(Number.isFinite(segundos) && segundos > 0 ? { reintentarEnMs: segundos * 1000 } : {}),
+    };
+  }
+  return null;
+}
 
 /**
  * @param {{ fetchImpl?: typeof fetch }} [dependencias]
@@ -15,68 +35,78 @@ import { mapearRegistroLrclib } from "./lrclib-mapeador.js";
 export function crearFuenteLrclib(dependencias = {}) {
   const fetchImpl = dependencias.fetchImpl ?? globalThis.fetch;
 
+  async function buscarMejor(consultaNormalizada) {
+    const busqueda = await buscarPorSearch(consultaNormalizada, { fetchImpl });
+    const limite = motivoPorStatus(busqueda.status, busqueda.headers);
+    if (limite) return limite;
+    if (busqueda.status === 0) return { ok: false, motivo: "sin_conexion" };
+    if (busqueda.status !== 200 || !Array.isArray(busqueda.cuerpo)) {
+      return { ok: false, motivo: "no_encontrada", candidatos: [] };
+    }
+    const crudos = busqueda.cuerpo.filter((item) => item && typeof item === "object");
+    const elegido = elegirMejorCandidato(consultaNormalizada, crudos);
+    if (!elegido.candidato) {
+      const candidatos = crudos.slice(0, 5).map((item) => mapearRegistroLrclib(item));
+      return { ok: false, motivo: "no_encontrada", candidatos };
+    }
+    return { ok: true, letra: mapearRegistroLrclib(elegido.candidato) };
+  }
+
   return {
     /**
      * @param {import("../../dominio/tipos.js").ConsultaLetra} consulta
-     * @returns {Promise<import("../../dominio/tipos.js").ResultadoLetra & {candidatos?: import("../../dominio/tipos.js").Letra[]}>}
      */
     async obtener(consulta) {
-      const exacta = await obtenerPorGet(consulta, { fetchImpl });
+      const normalizada = normalizarMetadatos({
+        titulo: consulta?.cancion ?? "",
+        canal: consulta?.artista ?? "",
+        duracionSegundos: consulta?.duracionSegundos,
+        videoId: consulta?.videoId,
+      });
+      // Si no se detect? artista desde el t?tulo, conservar el que ven?a.
+      const consultaBase = {
+        cancion: normalizada.cancion || consulta?.cancion || "",
+        artista: normalizada.artista || consulta?.artista || "",
+        album: consulta?.album,
+        duracionSegundos: consulta?.duracionSegundos,
+        videoId: consulta?.videoId,
+        variante: normalizada.variante,
+      };
 
-      if (exacta.status === 200 && exacta.cuerpo && typeof exacta.cuerpo === "object") {
-        const letra = mapearRegistroLrclib(exacta.cuerpo);
-        return { ok: true, letra };
-      }
-
-      if (exacta.status === 0) {
-        return { ok: false, motivo: "sin_conexion" };
-      }
-
-      if (exacta.status === 429 || exacta.status === 503) {
-        const retryAfter = exacta.headers?.get?.("retry-after");
-        const segundos = retryAfter ? Number(retryAfter) : NaN;
-        return {
-          ok: false,
-          motivo: "limite",
-          ...(Number.isFinite(segundos) && segundos > 0 ? { reintentarEnMs: segundos * 1000 } : {}),
-        };
-      }
-
-      if (exacta.status !== 404) {
-        // Para otros errores inesperados, intentar búsqueda antes de fallar.
-        // Si la búsqueda también falla, reportar error.
-      }
-
-      // Fallback: búsqueda. No decide el matching final; entrega candidatos.
-      const busqueda = await buscarPorSearch(consulta, { fetchImpl });
-
-      if (busqueda.status === 0) {
-        return { ok: false, motivo: "sin_conexion" };
-      }
-
-      if (busqueda.status === 429 || busqueda.status === 503) {
-        const retryAfter = busqueda.headers?.get?.("retry-after");
-        const segundos = retryAfter ? Number(retryAfter) : NaN;
-        return {
-          ok: false,
-          motivo: "limite",
-          ...(Number.isFinite(segundos) && segundos > 0 ? { reintentarEnMs: segundos * 1000 } : {}),
-        };
-      }
-
-      if (busqueda.status !== 200 || !Array.isArray(busqueda.cuerpo)) {
-        // Si /get no fue 404 (fue otro error) y search tampoco sirvió, error genérico.
-        if (exacta.status !== 404) {
-          return { ok: false, motivo: "error" };
+      // 1) Intento exacto con metadatos normalizados.
+      if (consultaBase.cancion && consultaBase.artista) {
+        const exacta = await obtenerPorGet(consultaBase, { fetchImpl });
+        const limite = motivoPorStatus(exacta.status, exacta.headers);
+        if (limite) return limite;
+        if (esOkStatus(exacta.status) && exacta.cuerpo && typeof exacta.cuerpo === "object") {
+          const letra = mapearRegistroLrclib(exacta.cuerpo);
+          // Confirmar que el resultado exacto s? corresponde (evita falsos positivos).
+          const check = elegirMejorCandidato(consultaBase, [exacta.cuerpo]);
+          if (check.candidato) return { ok: true, letra };
+          // Si no pas? el emparejador, seguir con b?squeda.
         }
-        return { ok: false, motivo: "no_encontrada", candidatos: [] };
+        if (exacta.status !== 404 && exacta.status !== 200) {
+          // error inesperado: intentar b?squeda igual
+        }
       }
 
-      const candidatos = busqueda.cuerpo
-        .filter((item) => item && typeof item === "object")
-        .map((item) => mapearRegistroLrclib(item));
+      // 2) B?squeda con metadatos normalizados.
+      const porBusqueda = await buscarMejor(consultaBase);
+      if (porBusqueda.ok || porBusqueda.motivo === "limite" || porBusqueda.motivo === "sin_conexion") {
+        return porBusqueda;
+      }
 
-      return { ok: false, motivo: "no_encontrada", candidatos };
+      // 3) Segundo intento: solo nombre de canci?n (?til cuando el artista viene mal desde YouTube).
+      if (consultaBase.cancion && consultaBase.artista) {
+        const soloCancion = { ...consultaBase, artista: "" };
+        const porCancion = await buscarMejor(soloCancion);
+        if (porCancion.ok) return porCancion;
+        // conservar el mejor "no_encontrada" (con candidatos) si lo hubo
+        if (porBusqueda.candidatos?.length) return porBusqueda;
+        return porCancion;
+      }
+
+      return porBusqueda;
     },
   };
 }

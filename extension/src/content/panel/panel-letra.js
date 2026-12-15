@@ -82,12 +82,25 @@ export function crearPanelLetra(opciones) {
 
   function resolverContenedor() {
     if (opciones.contenedor) return opciones.contenedor;
-    return (
-      documento.querySelector?.("#secondary-inner") ||
+    const yt = documento.querySelector?.("#secondary-inner") ||
       documento.querySelector?.("#secondary") ||
-      documento.querySelector?.("#below") ||
-      documento.body
-    );
+      documento.querySelector?.("#below");
+    if (yt) return yt;
+    const href = String(globalThis.location?.href ?? "");
+    // En YouTube watch esperamos a que el contenedor aparezca; en otros contextos usamos body.
+    if (href.includes("youtube.com/watch")) return null;
+    return documento.body || null;
+  }
+
+  async function esperarContenedor(intentos = 20, esperaMs = 500) {
+    for (let i = 0; i < intentos; i++) {
+      await new Promise((r) => setTimeout(r, esperaMs));
+      const yt = documento.querySelector?.("#secondary-inner") ||
+        documento.querySelector?.("#secondary") ||
+        documento.querySelector?.("#below");
+      if (yt) return yt;
+    }
+    return documento.querySelector?.("#secondary") || documento.querySelector?.("#below") || documento.body || null;
   }
 
   function limpiarCuerpo() {
@@ -136,9 +149,9 @@ export function crearPanelLetra(opciones) {
   }
 
   async function montar() {
-    if (raiz && raiz.parentNode) return raiz;
+    if (raiz && raiz.isConnected) return raiz;
     asegurarEstilos();
-    raiz = crearNodo(documento, "section", { id: "letraya-panel", "aria-label": "Letra de la canción" });
+    raiz = crearNodo(documento, "section", { id: "letraya-panel", "aria-label": "Letra de la canci?n" });
 
     const cabecera = crearNodo(documento, "div", { className: "letraya-cabecera" });
     cabecera.appendChild(crearNodo(documento, "p", { className: "letraya-titulo" }, "LetraYa"));
@@ -150,13 +163,24 @@ export function crearPanelLetra(opciones) {
     cuerpo = crearNodo(documento, "div", { className: "letraya-cuerpo" });
     raiz.appendChild(cuerpo);
 
-    const contenedor = resolverContenedor();
-    contenedor.appendChild(raiz);
+    const contenedorInmediato = resolverContenedor();
+    const contenedor = contenedorInmediato || await esperarContenedor(20, 500);
+    if (!contenedor) return raiz;
+    // Al lado del video: arriba de la columna secundaria.
+    if (contenedor.firstChild) contenedor.insertBefore(raiz, contenedor.firstChild);
+    else contenedor.appendChild(raiz);
 
-    abierto = await leerPreferencia();
-    raiz.hidden = !abierto;
-    raiz.setAttribute("data-oculto", String(!abierto));
-    renderEstado("inicial", "Abre un video para ver la letra.");
+    const pref = await leerPreferencia();
+    const estadoActual = cuerpo?.querySelector?.("[data-estado]")?.getAttribute?.("data-estado");
+    const yaMostroContenido = !!cuerpo?.querySelector?.("[data-letraya]") || (estadoActual && estadoActual !== "inicial");
+    if (!yaMostroContenido) {
+      abierto = pref;
+      raiz.hidden = !abierto;
+      raiz.setAttribute("data-oculto", String(!abierto));
+      if (!cuerpo.querySelector("[data-estado]")) {
+        renderEstado("inicial", "Abre un video para ver la letra.");
+      }
+    }
     return raiz;
   }
 

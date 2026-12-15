@@ -79,9 +79,10 @@ test("si /get responde 404, hace /search y devuelve no_encontrada con candidatos
   assert.equal(resultado.candidatos.length, 1);
   assert.equal(resultado.candidatos[0].fuente, "lrclib");
   assert.equal(resultado.candidatos[0].idFuente, "13865");
-  assert.equal(llamadas.length, 2);
+  // /get + /search (y puede haber un reintento extra de b?squeda normalizada)
+  assert.ok(llamadas.length >= 2);
   assert.ok(llamadas[0].includes("/api/get?"));
-  assert.ok(llamadas[1].includes("/api/search?"));
+  assert.ok(llamadas.some((u) => u.includes("/api/search?")));
   assert.ok(llamadas.every((u) => u.startsWith("https://lrclib.net/")));
 });
 

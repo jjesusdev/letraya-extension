@@ -5,9 +5,16 @@
  */
 
 import { crearFuenteLrclib } from "./adaptadores/lrclib/lrclib-fuente.js";
+import { crearFuenteLyricsOvh } from "./adaptadores/lyrics-ovh/lyrics-ovh-fuente.js";
+import { crearFuenteMulti } from "./adaptadores/fuente-multi.js";
 import { crearServicioObtenerLetra } from "./aplicacion/obtener-letra.js";
 
-const fuenteLetras = crearFuenteLrclib();
+const fuenteLetras = crearFuenteMulti({
+  fuentes: [
+    crearFuenteLrclib(),
+    crearFuenteLyricsOvh(),
+  ],
+});
 const servicioObtenerLetra = crearServicioObtenerLetra({ fuenteLetras });
 
 const TIPOS_MENSAJE = Object.freeze({
@@ -15,6 +22,7 @@ const TIPOS_MENSAJE = Object.freeze({
   RESULTADO_LETRA: "LETRAYA_RESULTADO_LETRA",
   PING: "LETRAYA_PING",
   BORRAR_CACHE: "LETRAYA_BORRAR_CACHE",
+  TOGGLE_PANEL: "LETRAYA_TOGGLE_PANEL",
 });
 
 /**
@@ -32,6 +40,15 @@ async function manejarObtenerLetra(payload) {
 
   return servicioObtenerLetra.obtenerLetra(consulta);
 }
+
+chrome.action.onClicked.addListener(async (tab) => {
+  if (!tab?.id) return;
+  try {
+    await chrome.tabs.sendMessage(tab.id, { tipo: TIPOS_MENSAJE.TOGGLE_PANEL });
+  } catch (_e) {
+    // La pesta?a puede no tener el content script (no es YouTube / no recargada).
+  }
+});
 
 chrome.runtime.onMessage.addListener((mensaje, _sender, sendResponse) => {
   if (!mensaje || typeof mensaje !== "object") return false;
