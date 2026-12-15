@@ -1,0 +1,11 @@
+﻿{
+  "name": "letraya-extension",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Extensión de navegador para mostrar letras en YouTube (LetraYa).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js",
+    "test:contrato": "node --test tests/contrato/lrclib.contrato.test.js"
+  }
+}
