@@ -1,0 +1,142 @@
+[
+  {
+    "id": 1,
+    "titulo": "Luis Fonsi - Despacito ft. Daddy Yankee",
+    "canal": "LuisFonsiVEVO",
+    "duracionSegundos": 282,
+    "esperado": "13865"
+  },
+  {
+    "id": 2,
+    "titulo": "Ed Sheeran - Shape of You",
+    "canal": "Ed Sheeran",
+    "duracionSegundos": 263,
+    "esperado": "12345"
+  },
+  {
+    "id": 3,
+    "titulo": "The Weeknd - Blinding Lights",
+    "canal": "TheWeekndVEVO",
+    "duracionSegundos": 200,
+    "esperado": "98765"
+  },
+  {
+    "id": 4,
+    "titulo": "Billie Eilish - bad guy",
+    "canal": "BillieEilishVEVO",
+    "duracionSegundos": 206,
+    "esperado": "45678"
+  },
+  {
+    "id": 5,
+    "titulo": "Coldplay - Yellow",
+    "canal": "Coldplay",
+    "duracionSegundos": 273,
+    "esperado": "24680"
+  },
+  {
+    "id": 6,
+    "titulo": "Luis Miguel - La Bikina",
+    "canal": "LuisMiguelVEVO",
+    "duracionSegundos": 215,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 7,
+    "titulo": "Marc Anthony - Vivir mi vida",
+    "canal": "MarcAnthonyVEVO",
+    "duracionSegundos": 246,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 8,
+    "titulo": "Aventura - Obsesión",
+    "canal": "AventuraOfficial",
+    "duracionSegundos": 295,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 9,
+    "titulo": "Juan Gabriel - Querida",
+    "canal": "JuanGabrielVEVO",
+    "duracionSegundos": 238,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 10,
+    "titulo": "Selena - Bidi Bidi",
+    "canal": "SelenaQuintana",
+    "duracionSegundos": 189,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 11,
+    "titulo": "Hikaru Utata - Pretender",
+    "canal": "HikaruUtataOfficial",
+    "duracionSegundos": 210,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 12,
+    "titulo": "RADWIMPS - Sparkle",
+    "canal": "RADWIMPS",
+    "duracionSegundos": 254,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 13,
+    "titulo": "LiSA - Gurenge",
+    "canal": "LISAofficial",
+    "duracionSegundos": 182,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 14,
+    "titulo": "Kenshi Yonezu - Lemon",
+    "canal": "KenshiYonezu",
+    "duracionSegundos": 235,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 15,
+    "titulo": "Superfly - Tanukikoukan",
+    "canal": "SuperflyOfficial",
+    "duracionSegundos": 208,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 16,
+    "titulo": "BTS - Dynamite",
+    "canal": "HYBE LABELS",
+    "duracionSegundos": 223,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 17,
+    "titulo": "TWICE - Feel Special",
+    "canal": "TWICE",
+    "duracionSegundos": 217,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 18,
+    "titulo": "BLACKPINK - How You Like That",
+    "canal": "BLACKPINK",
+    "duracionSegundos": 197,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 19,
+    "titulo": "EXO - Love Shot",
+    "canal": "EXO",
+    "duracionSegundos": 230,
+    "esperado": "no_encontrada"
+  },
+  {
+    "id": 20,
+    "titulo": "Stray Kids - God's Menu",
+    "canal": "Stray Kids",
+    "duracionSegundos": 192,
+    "esperado": "no_encontrada"
+  }
+]
