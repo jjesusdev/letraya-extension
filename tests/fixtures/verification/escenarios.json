@@ -1,0 +1,18 @@
+[
+  {
+    "nombre": "cache sin red",
+    "descripcion": "Worker suspendido; consulta debe responder desde cache sin hacer petición a lrclib.net"
+  },
+  {
+    "nombre": "cache tras suspender y despertar",
+    "descripcion": "State persisted en chrome.storage; nueva instancia lee cache sin repetir llamada"
+  },
+  {
+    "nombre": "429 con Retry-After",
+    "descripcion": "Header Retry-After: 60 -> motivo limite + reintentarEnMs: 60000"
+  },
+  {
+    "nombre": "DevTools lrclib.net-only",
+    "descripcion": "Network tab muestra solo peticiones a lrclib.net; 0 peticiones desde content script"
+  }
+]
