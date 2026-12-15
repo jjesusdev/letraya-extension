@@ -6,6 +6,8 @@
  */
 
 const CLAVE_PANEL_ABIERTO = "letraya_panel_abierto";
+const CLAVE_MODO = "letraya_modo";
+const CLAVE_TAMANO = "letraya_tamano";
 
 const ESTILOS = `
 #letraya-panel{font-family:Roboto,Arial,sans-serif;font-size:14px;line-height:1.5;border:1px solid #e5e5e5;border-radius:12px;padding:12px;margin:12px 0;background:#fff;color:#0f0f0f;max-height:60vh;overflow:auto}
@@ -59,6 +61,7 @@ export function crearPanelLetra(opciones) {
   let abierto = true;
   let ultimoResultado = null;
   let modoActual = "original";
+  let tamanoLetra = 14;
   let cacheTraduccion = { textoOriginal: null, texto: null };
 
   async function leerPreferencia() {
@@ -155,11 +158,15 @@ export function crearPanelLetra(opciones) {
     if (modo === "pseudo") {
       if (typeof generarPseudoIngles === "function") {
         const idioma = detectarIdioma(letra);
-        const r = generarPseudoIngles(texto, { idioma: idioma || "en", forzar: idioma == null });
+        const idiomaEfectivo = (idioma === "en" ? "en" : (idioma || "en"));
+        const r = generarPseudoIngles(texto, { idioma: idiomaEfectivo, forzar: true });
         if (r?.generado && r?.texto) {
-          return { texto: r.texto, aviso: r.advertencia || "Pronunciación aproximada para hispanohablantes (no es traducción)." };
+          const nota = idioma === "en" || idioma == null
+            ? "Pronunciación aproximada para hispanohablantes (no es traducción)."
+            : "Pseudo-inglés experimental para este idioma (aproximación, no traducción).";
+          return { texto: r.texto, aviso: r.advertencia || nota };
         }
-        return { texto, aviso: r?.advertencia || "Pseudo-inglés disponible solo para letras en inglés." };
+        return { texto, aviso: r?.advertencia || "No se pudo generar pseudo-inglés para esta letra." };
       }
       return { texto, aviso: "Modo pseudo-inglés no disponible en esta versión." };
     }
@@ -188,12 +195,10 @@ export function crearPanelLetra(opciones) {
     const idioma = detectarIdioma(letra);
     const defs = [
       { id: "original", label: "Original" },
-      { id: "pseudo", label: "Pseudo-inglés", soloIngles: true },
-      { id: "es", label: "Espa?ol" },
+      { id: "pseudo", label: "Pseudo-inglés" },
+      { id: "es", label: "Español" },
     ];
     for (const def of defs) {
-      const mostrar = !def.soloIngles || idioma === "en" || idioma == null;
-      if (!mostrar) continue;
       const b = crearNodo(documento, "button", {
         className: "letraya-boton",
         type: "button",
@@ -208,6 +213,7 @@ export function crearPanelLetra(opciones) {
 
   async function cambiarModo(nuevoModo) {
     modoActual = nuevoModo;
+    void almacenamiento.guardar({ [CLAVE_MODO]: modoActual });
     if (ultimoResultado?.ok && ultimoResultado?.letra) {
       await renderLetra(ultimoResultado.letra);
     }
@@ -253,6 +259,19 @@ export function crearPanelLetra(opciones) {
     return aplicar(res);
   }
 
+  async function copiarTexto() {
+    const texto = cuerpo?.querySelector?.('[data-letraya="texto"]')?.textContent || "";
+    if (!texto) return;
+    try {
+      await navigator.clipboard.writeText(texto);
+      const aviso = crearNodo(documento, "div", { className: "letraya-aviso" }, "Letra copiada.");
+      cuerpo?.appendChild(aviso);
+      setTimeout(() => aviso.remove?.(), 1500);
+    } catch (_e) {
+      // sin permiso de portapapeles
+    }
+  }
+
   async function montar() {
     if (raiz && raiz.isConnected) return raiz;
     asegurarEstilos();
@@ -260,9 +279,20 @@ export function crearPanelLetra(opciones) {
 
     const cabecera = crearNodo(documento, "div", { className: "letraya-cabecera" });
     cabecera.appendChild(crearNodo(documento, "p", { className: "letraya-titulo" }, "LetraYa"));
+    const acciones = crearNodo(documento, "div", { className: "letraya-modos" });
+    const btnMenos = crearNodo(documento, "button", { className: "letraya-boton", type: "button" }, "A-");
+    btnMenos.onclick = () => { tamanoLetra = Math.max(12, tamanoLetra - 1); raiz.style.fontSize = tamanoLetra + "px"; void almacenamiento.guardar({ [CLAVE_TAMANO]: tamanoLetra }); };
+    const btnMas = crearNodo(documento, "button", { className: "letraya-boton", type: "button" }, "A+");
+    btnMas.onclick = () => { tamanoLetra = Math.min(22, tamanoLetra + 1); raiz.style.fontSize = tamanoLetra + "px"; void almacenamiento.guardar({ [CLAVE_TAMANO]: tamanoLetra }); };
+    const btnCopiar = crearNodo(documento, "button", { className: "letraya-boton", type: "button" }, "Copiar");
+    btnCopiar.onclick = () => { void copiarTexto(); };
     const btnCerrar = crearNodo(documento, "button", { className: "letraya-boton", type: "button", "data-accion": "cerrar" }, "Ocultar");
     btnCerrar.onclick = () => cerrar();
-    cabecera.appendChild(btnCerrar);
+    acciones.appendChild(btnMenos);
+    acciones.appendChild(btnMas);
+    acciones.appendChild(btnCopiar);
+    acciones.appendChild(btnCerrar);
+    cabecera.appendChild(acciones);
     raiz.appendChild(cabecera);
 
     cuerpo = crearNodo(documento, "div", { className: "letraya-cuerpo" });
@@ -276,6 +306,14 @@ export function crearPanelLetra(opciones) {
     else contenedor.appendChild(raiz);
 
     const pref = await leerPreferencia();
+    try {
+      const extras = await almacenamiento.obtener([CLAVE_MODO, CLAVE_TAMANO]);
+      if (typeof extras?.[CLAVE_MODO] === "string") modoActual = extras[CLAVE_MODO];
+      if (typeof extras?.[CLAVE_TAMANO] === "number") {
+        tamanoLetra = Math.min(22, Math.max(12, extras[CLAVE_TAMANO]));
+        raiz.style.fontSize = tamanoLetra + "px";
+      }
+    } catch {}
     const estadoActual = cuerpo?.querySelector?.("[data-estado]")?.getAttribute?.("data-estado");
     const yaMostroContenido = !!cuerpo?.querySelector?.("[data-letraya]") || (estadoActual && estadoActual !== "inicial");
     if (!yaMostroContenido) {
@@ -320,7 +358,7 @@ export function crearPanelLetra(opciones) {
     if (!abierto) abrir();
     ultimoResultado = resultado;
     cacheTraduccion = { textoOriginal: null, texto: null };
-    modoActual = "original";
+    // conservar modo elegido por el usuario
     if (!resultado || typeof resultado !== "object") {
       renderEstado("error", "No se pudo mostrar la letra.", true);
       return;
