@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "idioma": "en",
+  "nota": "Set dorado revisado manualmente. Ejemplo de referencia del proyecto: 'I wanna hold your hand' -> 'ai uána jóuld yor jánd' (estilo).",
+  "casos": [
+    {
+      "id": 1,
+      "entrada": "I wanna hold your hand",
+      "esperado": "Ai uána jóuld yor jánd"
+    },
+    {
+      "id": 2,
+      "entrada": "I love you",
+      "esperado": "Ai lov iu"
+    },
+    {
+      "id": 3,
+      "entrada": "Don't stop believing",
+      "esperado": "Dóunt stop believing"
+    },
+    {
+      "id": 4,
+      "entrada": "We will rock you",
+      "esperado": "Ui uill rok iu"
+    },
+    {
+      "id": 5,
+      "entrada": "Hello, it's me",
+      "esperado": "Jelóu, its mi"
+    },
+    {
+      "id": 6,
+      "entrada": "I can't get no satisfaction",
+      "esperado": "Ai cant yet no satisfakshon"
+    },
+    {
+      "id": 7,
+      "entrada": "You are my sunshine",
+      "esperado": "Iu ar mai sunsháin"
+    },
+    {
+      "id": 8,
+      "entrada": "Let it be",
+      "esperado": "Let it bi"
+    },
+    {
+      "id": 9,
+      "entrada": "I just called to say I love you",
+      "esperado": "Ai yast kalled tu sei Ai lov iu"
+    },
+    {
+      "id": 10,
+      "entrada": "Every breath you take",
+      "esperado": "Everi bríiz iu teik"
+    },
+    {
+      "id": 11,
+      "entrada": "I want to break free",
+      "esperado": "Ai uónt tu bríik fríi"
+    },
+    {
+      "id": 12,
+      "entrada": "Nothing else matters",
+      "esperado": "Názin els matters"
+    },
+    {
+      "id": 13,
+      "entrada": "Imagine all the people",
+      "esperado": "Imayáin all de pípol"
+    },
+    {
+      "id": 14,
+      "entrada": "Dancing in the moonlight",
+      "esperado": "Dansing in de muunlait"
+    },
+    {
+      "id": 15,
+      "entrada": "Baby, one more time",
+      "esperado": "Béibi, uán mor táim"
+    },
+    {
+      "id": 16,
+      "entrada": "I will always love you",
+      "esperado": "Ai uill ólueis lov iu"
+    },
+    {
+      "id": 17,
+      "entrada": "Please don't go",
+      "esperado": "Plíis dóunt góu"
+    },
+    {
+      "id": 18,
+      "entrada": "What a wonderful world",
+      "esperado": "Uót a uonderful uérld"
+    },
+    {
+      "id": 19,
+      "entrada": "You make me feel so good",
+      "esperado": "Iu meik mi fíil so gud"
+    },
+    {
+      "id": 20,
+      "entrada": "Good night, sleep tight",
+      "esperado": "Gud náit, slíip tait"
+    }
+  ]
+}
