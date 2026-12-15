@@ -2,7 +2,7 @@
  * Adaptador FuenteLetras sobre LRCLIB.
  * - Normaliza metadatos (quita ruido de YouTube).
  * - Prueba /get exacto y luego /search.
- * - Elige el mejor candidato con emparejador estricto (no acepta letra de otra canci?n).
+ * - Elige el mejor candidato con emparejador estricto (no acepta letra de otra canción).
  */
 
 import { obtenerPorGet, buscarPorSearch } from "./lrclib-cliente.js";
@@ -63,7 +63,7 @@ export function crearFuenteLrclib(dependencias = {}) {
         duracionSegundos: consulta?.duracionSegundos,
         videoId: consulta?.videoId,
       });
-      // Si no se detect? artista desde el t?tulo, conservar el que ven?a.
+      // Si no se detect? artista desde el título, conservar el que ven?a.
       const consultaBase = {
         cancion: normalizada.cancion || consulta?.cancion || "",
         artista: normalizada.artista || consulta?.artista || "",
@@ -83,10 +83,10 @@ export function crearFuenteLrclib(dependencias = {}) {
           // Confirmar que el resultado exacto s? corresponde (evita falsos positivos).
           const check = elegirMejorCandidato(consultaBase, [exacta.cuerpo]);
           if (check.candidato) return { ok: true, letra };
-          // Si no pas? el emparejador, seguir con b?squeda.
+          // Si no pas? el emparejador, seguir con búsqueda.
         }
         if (exacta.status !== 404 && exacta.status !== 200) {
-          // error inesperado: intentar b?squeda igual
+          // error inesperado: intentar búsqueda igual
         }
       }
 
@@ -96,7 +96,7 @@ export function crearFuenteLrclib(dependencias = {}) {
         return porBusqueda;
       }
 
-      // 3) Segundo intento: solo nombre de canci?n (?til cuando el artista viene mal desde YouTube).
+      // 3) Segundo intento: solo nombre de canción (?til cuando el artista viene mal desde YouTube).
       if (consultaBase.cancion && consultaBase.artista) {
         const soloCancion = { ...consultaBase, artista: "" };
         const porCancion = await buscarMejor(soloCancion);

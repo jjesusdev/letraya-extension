@@ -1,6 +1,6 @@
 /**
  * Traductor simple (respaldo) usando MyMemory API p?blica.
- * Nota: traducci?n autom?tica, puede contener errores. Sin API key.
+ * Nota: traducción automática, puede contener errores. Sin API key.
  */
 const ORIGEN = "https://api.mymemory.translated.net";
 
@@ -42,7 +42,7 @@ export function crearTraductorMyMemory({ fetchImpl = globalThis.fetch } = {}) {
         if (typeof traducido !== "string" || !traducido) return { ok: false, motivo: "error" };
         partes.push(traducido);
       }
-      return { ok: true, texto: partes.join("\n"), fuente: "mymemory", advertencia: "Traducci?n autom?tica (puede contener errores)." };
+      return { ok: true, texto: partes.join("\n"), fuente: "mymemory", advertencia: "Traducción automática (puede contener errores)." };
     },
   };
 }

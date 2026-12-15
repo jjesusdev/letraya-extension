@@ -155,7 +155,7 @@ async function iniciar() {
     const videoId = obtenerVideoIdActual();
     if (!meta || !videoId || !meta.cancion) {
       console.info("[LetraYa] sin metadatos detectados todav?a", { videoId, meta });
-      // Sin t?tulo: no pedir letra a ciegas.
+      // Sin título: no pedir letra a ciegas.
       ultimoVideoId = videoId || null;
       return;
     }
@@ -175,7 +175,7 @@ async function iniciar() {
         }),
       );
 
-      // Descartar si vino de una petici?n anterior (video cambi?).
+      // Descartar si vino de una petición anterior (video cambió).
       const idRespuesta = respuesta?.payload?.solicitudId ?? respuesta?.solicitudId;
       if (idRespuesta !== pendingRequestId) return;
 

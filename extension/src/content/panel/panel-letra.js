@@ -157,28 +157,28 @@ export function crearPanelLetra(opciones) {
         const idioma = detectarIdioma(letra);
         const r = generarPseudoIngles(texto, { idioma: idioma || "en", forzar: idioma == null });
         if (r?.generado && r?.texto) {
-          return { texto: r.texto, aviso: r.advertencia || "Pronunciaci?n aproximada para hispanohablantes (no es traducci?n)." };
+          return { texto: r.texto, aviso: r.advertencia || "Pronunciación aproximada para hispanohablantes (no es traducción)." };
         }
-        return { texto, aviso: r?.advertencia || "Pseudo-ingl?s disponible solo para letras en ingl?s." };
+        return { texto, aviso: r?.advertencia || "Pseudo-inglés disponible solo para letras en inglés." };
       }
-      return { texto, aviso: "Modo pseudo-ingl?s no disponible en esta versi?n." };
+      return { texto, aviso: "Modo pseudo-inglés no disponible en esta versión." };
     }
     if (modo === "es") {
       const idioma = detectarIdioma(letra);
-      if (idioma === "es") return { texto, aviso: "La letra ya est? en espa?ol." };
+      if (idioma === "es") return { texto, aviso: "La letra ya está en español." };
       if (cacheTraduccion.textoOriginal === texto && cacheTraduccion.texto) {
-        return { texto: cacheTraduccion.texto, aviso: "Traducci?n autom?tica al espa?ol (puede contener errores)." };
+        return { texto: cacheTraduccion.texto, aviso: "Traducción automática al español (puede contener errores)." };
       }
       if (typeof pedirTraduccion === "function") {
         return pedirTraduccion(texto, idioma).then((r) => {
           if (r?.ok && r?.texto) {
             cacheTraduccion = { textoOriginal: texto, texto: r.texto };
-            return { texto: r.texto, aviso: "Traducci?n autom?tica al espa?ol (puede contener errores)." };
+            return { texto: r.texto, aviso: "Traducción automática al español (puede contener errores)." };
           }
           return { texto, aviso: "No se pudo traducir ahora. Se muestra la letra original." };
         }).catch(() => ({ texto, aviso: "No se pudo traducir ahora. Se muestra la letra original." }));
       }
-      return { texto, aviso: "Traducci?n no disponible todav?a (fase 2)." };
+      return { texto, aviso: "Traducción no disponible todav?a (fase 2)." };
     }
     return { texto, aviso: "" };
   }
@@ -188,7 +188,7 @@ export function crearPanelLetra(opciones) {
     const idioma = detectarIdioma(letra);
     const defs = [
       { id: "original", label: "Original" },
-      { id: "pseudo", label: "Pseudo-ingl?s", soloIngles: true },
+      { id: "pseudo", label: "Pseudo-inglés", soloIngles: true },
       { id: "es", label: "Espa?ol" },
     ];
     for (const def of defs) {
@@ -256,7 +256,7 @@ export function crearPanelLetra(opciones) {
   async function montar() {
     if (raiz && raiz.isConnected) return raiz;
     asegurarEstilos();
-    raiz = crearNodo(documento, "section", { id: "letraya-panel", "aria-label": "Letra de la canci?n" });
+    raiz = crearNodo(documento, "section", { id: "letraya-panel", "aria-label": "Letra de la canción" });
 
     const cabecera = crearNodo(documento, "div", { className: "letraya-cabecera" });
     cabecera.appendChild(crearNodo(documento, "p", { className: "letraya-titulo" }, "LetraYa"));

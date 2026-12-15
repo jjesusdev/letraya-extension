@@ -32,7 +32,7 @@ export function crearFuenteMulti(deps) {
           artista: normalizada.artista || consulta?.artista,
         });
       }
-      // solo t?tulo normalizado (cuando artista confunde)
+      // solo título normalizado (cuando artista confunde)
       if (normalizada.cancion && normalizada.artista) {
         consultas.push({ ...consulta, cancion: normalizada.cancion, artista: "" });
       }
